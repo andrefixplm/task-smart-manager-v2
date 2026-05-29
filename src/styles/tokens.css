@@ -1,0 +1,43 @@
+:root {
+  --bg: #111418;
+  --rail: #171b20;
+  --panel: #20262d;
+  --panel-2: #f5f1e8;
+  --panel-3: #1a1f25;
+  --text: #f7f1e5;
+  --ink: #15191d;
+  --muted: #8f9aa6;
+  --muted-light: #b9c1ca;
+  --line: #303842;
+  --line-light: #d8d1c4;
+  --accent: #e5b936;
+  --accent-soft: rgba(229, 185, 54, 0.15);
+  --steel: #7ea2b8;
+  --danger: #d85a4a;
+  --warn: #e89b3a;
+  --ok: #6da66b;
+  --info: #5aa3d8;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --font-display: "Barlow Condensed", "Segoe UI", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", sans-serif;
+}
+
+/* Priority colors */
+:root {
+  --prio-baixo: var(--info);
+  --prio-medio: var(--warn);
+  --prio-alto: var(--danger);
+  --prio-critico: #c0392b;
+}
+
+/* Status colors */
+:root {
+  --status-nao_iniciada: #6b7785;
+  --status-levantamento: var(--info);
+  --status-em_desenvolvimento: var(--accent);
+  --status-concluida: var(--ok);
+  --status-cancelada: var(--muted);
+}
