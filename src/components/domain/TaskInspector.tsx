@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { tasksApi } from "../../api/endpoints/tasks";
 import { fmtDate, fmtRelative, priorityLabel, statusLabel } from "../../lib/format";
 import { useAuthStore } from "../../stores/useAuthStore";
 import type { UpdateTaskInput } from "@shared/schemas";
-import { X, Zap, MessageSquare, History, Paperclip, ChevronDown } from "lucide-react";
+import { X, Zap, MessageSquare, History, Paperclip, ChevronDown, Upload, File } from "lucide-react";
 
 interface Props {
   taskId: string;
@@ -15,11 +15,49 @@ interface Props {
 const TABS = ["Detalhes", "Comentários", "Histórico", "Anexos"] as const;
 type Tab = typeof TABS[number];
 
+const FILE_UPLOAD_ENDPOINT = "/api/tasks";
+
 export function TaskInspector({ taskId, onClose }: Props) {
   const qc = useQueryClient();
   const { user } = useAuthStore();
   const [tab, setTab] = useState<Tab>("Detalhes");
   const [commentBody, setCommentBody] = useState("");
+  const [uploading, setUploading] = useState(false);
+
+  // ── Global paste handler for image attachments ──────────────────────────
+  useEffect(() => {
+    const handler = (e: ClipboardEvent) => {
+      const items = Array.from(e.clipboardData?.items ?? []);
+      const imageItem = items.find((it) => it.type.startsWith("image/"));
+      if (!imageItem) return;
+      const file = imageItem.getAsFile();
+      if (!file) {
+        console.warn("[paste] image item but getAsFile returned null");
+        return;
+      }
+      e.preventDefault();
+      setUploading(true);
+      const form = new FormData();
+      form.append("file", file, `paste-${Date.now()}.png`);
+      fetch(`${FILE_UPLOAD_ENDPOINT}/${taskId}/attachments`, {
+        method: "POST",
+        credentials: "include",
+        body: form,
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then(() => console.log("[paste] upload success"))
+        .catch((err) => console.error("[paste] upload failed:", err))
+        .finally(() => {
+          setUploading(false);
+          qc.invalidateQueries({ queryKey: ["task-detail", taskId] });
+        });
+    };
+    document.addEventListener("paste", handler);
+    return () => document.removeEventListener("paste", handler);
+  }, [taskId]);
 
   const { data: detail, isLoading } = useQuery({
     queryKey: ["task-detail", taskId],
@@ -102,7 +140,16 @@ export function TaskInspector({ taskId, onClose }: Props) {
             {/* Responsável */}
             <Field label="Responsável">{task.responsible_name ?? "—"}</Field>
             {/* Prazo */}
-            <Field label="Prazo">{fmtDate(task.due_date)}</Field>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", borderBottom: "1px solid var(--line)", fontSize: 13, alignItems: "center" }}>
+              <span style={{ color: "var(--muted)" }}>Prazo</span>
+              <input
+                type="date"
+                className="input"
+                style={{ width: "auto", padding: "2px 6px", fontSize: 13 }}
+                value={task.due_date ? task.due_date.split("T")[0] : ""}
+                onChange={(e) => updateMut.mutate({ due_date: e.target.value || null })}
+              />
+            </div>
             {/* Prioridade */}
             <div>
               <div className="label">Prioridade</div>
@@ -207,14 +254,81 @@ export function TaskInspector({ taskId, onClose }: Props) {
 
         {tab === "Anexos" && (
           <div>
-            {attachments.length === 0 && <p style={{ color: "var(--muted)", fontSize: 13 }}>Sem anexos.</p>}
+            <input
+              type="file"
+              id="file-upload"
+              style={{ display: "none" }}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                setUploading(true);
+                try {
+                  const form = new FormData();
+                  form.append("file", file);
+                  const res = await fetch(`${FILE_UPLOAD_ENDPOINT}/${taskId}/attachments`, {
+                    method: "POST",
+                    credentials: "include",
+                    body: form,
+                  });
+                  if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.error || `Erro ${res.status}`);
+                  }
+                  qc.invalidateQueries({ queryKey: ["task-detail", taskId] });
+                } catch (err) {
+                  console.error("[upload] failed:", err);
+                } finally {
+                  setUploading(false);
+                  e.target.value = "";
+                }
+              }}
+            />
+            <label
+              htmlFor="file-upload"
+              className="btn"
+              style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", marginBottom: 12 }}
+            >
+              <Upload size={14} /> {uploading ? "Enviando..." : "Anexar arquivo"}
+            </label>
+            {uploading && (
+              <div style={{ fontSize: 11, color: "var(--accent)", marginBottom: 6 }}>
+                📎 Enviando imagem…
+              </div>
+            )}
+            {attachments.length === 0 && !uploading && <p style={{ color: "var(--muted)", fontSize: 13 }}>Nenhum anexo. Cole uma imagem (Ctrl+V) ou anexe um arquivo.</p>}
             {attachments.map((a) => (
               <div key={a.id} style={{ fontSize: 13, padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
-                <div style={{ fontWeight: 500 }}>{a.filename}</div>
-                <div style={{ color: "var(--muted)", fontSize: 11 }}>{(a.size_bytes / 1024).toFixed(1)} KB · {fmtRelative(a.created_at)}</div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                  <a
+                    href={`/api/attachments/${a.id}/download`}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ display: "flex", alignItems: "center", gap: 5, flex: 1, overflow: "hidden", textDecoration: "none", color: "inherit" }}
+                    title="Baixar anexo"
+                  >
+                    <File size={14} style={{ flexShrink: 0, color: "var(--accent)" }} />
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 500 }}>{a.filename}</span>
+                  </a>
+                  <button
+                    className="btn btn-ghost"
+                    style={{ padding: "2px 6px", fontSize: 11, color: "var(--danger)", flexShrink: 0 }}
+                    onClick={async () => {
+                      await fetch(`${FILE_UPLOAD_ENDPOINT}/${taskId}/attachments/${a.id}`, {
+                        method: "DELETE",
+                        credentials: "include",
+                      });
+                      qc.invalidateQueries({ queryKey: ["task-detail", taskId] });
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+                <div style={{ color: "var(--muted)", fontSize: 11, marginTop: 2 }}>
+                  {(a.size_bytes / 1024).toFixed(1)} KB · {fmtRelative(a.created_at)}
+                  {a.mime?.startsWith("image/") && <span style={{ marginLeft: 6 }}>🖼️</span>}
+                </div>
               </div>
             ))}
-            <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 12 }}>Upload de anexos disponível em F5.</p>
           </div>
         )}
       </div>

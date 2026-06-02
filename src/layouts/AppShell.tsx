@@ -52,7 +52,7 @@ export function AppShell() {
     <div className={`app-shell${sidebarCollapsed ? " collapsed" : ""}`}>
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <div className="sidebar-brand-mark">T</div>
+          <img src="/logo-smartplm.png" alt="SmartPLM" className="sidebar-logo" />
           {!sidebarCollapsed && (
             <div className="sidebar-brand-text">
               Task Smart

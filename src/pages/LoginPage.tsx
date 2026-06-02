@@ -30,6 +30,7 @@ export function LoginPage() {
   return (
     <div className="auth-shell">
       <div className="auth-card">
+        <img src="/logo-smartplm.png" alt="SmartPLM" className="auth-logo" />
         <h1>Task Smart Manager</h1>
         <p className="auth-sub">Acesse com seu email e senha.</p>
         <form className="auth-form" onSubmit={handleSubmit}>
