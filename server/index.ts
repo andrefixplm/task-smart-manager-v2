@@ -1,7 +1,11 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import "./db";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 import authRoutes from "./routes/auth.routes";
 import usersRoutes from "./routes/users.routes";
 import projectsRoutes from "./routes/projects.routes";
@@ -17,11 +21,11 @@ import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 
 const app = express();
 const PORT = Number(process.env.PORT || 3333);
-const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "http://127.0.0.1:5173";
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "*").split(",").map((s) => s.trim());
 
 app.use(
   cors({
-    origin: ALLOWED_ORIGIN,
+    origin: ALLOWED_ORIGINS.includes("*") ? "*" : ALLOWED_ORIGINS,
     credentials: true,
   })
 );
@@ -44,10 +48,21 @@ app.use("/api/kanban", kanbanRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/import", importRoutes);
 
+// SPA fallback — serve index.html for non-API routes
+const DIST_PATH = path.join(__dirname, "..", "dist");
+app.use(express.static(DIST_PATH));
+app.use((req, res, next) => {
+  if (req.path.startsWith("/api")) return next();
+  res.sendFile(path.join(DIST_PATH, "index.html"), (err) => {
+    if (!err) return;
+    if ((err as any).code === "ENOENT") return next();
+    next(err);
+  });
+});
+
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-  // eslint-disable-next-line no-console
-  console.log(`[api] TSM V2 ouvindo em http://127.0.0.1:${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`[api] TSM V2 ouvindo em http://0.0.0.0:${PORT}`);
 });

@@ -12,6 +12,12 @@ import type {
 
 type ProjectRow = Project;
 
+function calculateHealthFromTasks(totals: { tasks: number; completed: number; in_progress: number; overdue: number }): number {
+  if (totals.tasks === 0) return 100;
+  const health = 100 - (totals.overdue * 10) + (totals.completed * 5) - (totals.in_progress * 3);
+  return Math.max(0, Math.min(100, Math.round(health)));
+}
+
 function row2project(r: Record<string, unknown>): Project {
   return r as unknown as Project;
 }
@@ -117,7 +123,7 @@ export function getProjectDashboard(id: string): ProjectDashboard {
   ).get(id) as Sprint | undefined;
 
   return {
-    project,
+    project: { ...project, health_percent: calculateHealthFromTasks(totals) },
     totals: {
       tasks: totals.tasks || 0,
       completed: totals.completed || 0,

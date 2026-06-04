@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { requireAuth, requireRole } from "../middleware/auth";
-import { CreateTaskSchema, UpdateTaskSchema, MoveTaskSchema, CreateCommentSchema, UpdateKanbanColumnSchema } from "../../shared/schemas";
+import { CreateTaskSchema, UpdateTaskSchema, MoveTaskSchema, CreateCommentSchema, UpdateKanbanColumnSchema, BatchUpdateTasksSchema } from "../../shared/schemas";
 import {
-  listTasks, getTask, getTaskDetail, createTask, updateTask, deleteTask, moveTask,
+  listTasks, getTask, getTaskDetail, createTask, updateTask, deleteTask, moveTask, batchUpdateTasks,
   getKanbanColumns, addComment,
 } from "../services/taskService";
 import { db } from "../db";
@@ -34,6 +34,13 @@ router.patch("/:id", (req, res) => {
 router.delete("/:id", requireRole("manager"), (req, res) => {
   deleteTask(req.params.id as string);
   res.status(204).end();
+});
+
+// Edição em lote
+router.patch("/batch/update", (req, res) => {
+  const input = BatchUpdateTasksSchema.parse(req.body);
+  const result = batchUpdateTasks(input.task_ids, input.updates, req.user?.id);
+  res.json(result);
 });
 
 // Comentários

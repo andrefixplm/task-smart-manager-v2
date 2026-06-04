@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { LoginSchema } from "../../shared/schemas";
+import { LoginSchema, ChangePasswordSchema } from "../../shared/schemas";
 import {
   loginUser,
   signAccessToken,
@@ -7,6 +7,8 @@ import {
   verifyToken,
   findUserById,
   publicUser,
+  verifyPassword,
+  hashPassword,
 } from "../services/authService";
 import { AppError } from "../middleware/errorHandler";
 import { requireAuth } from "../middleware/auth";
@@ -65,6 +67,13 @@ router.post("/refresh", (req, res) => {
   const user = publicUser(row);
   setAuthCookies(res, signAccessToken(user), signRefreshToken(user));
   res.json({ user });
+});
+
+router.post("/change-password", requireAuth, (req, res) => {
+  const input = ChangePasswordSchema.parse(req.body);
+  const { changePassword } = require("../services/authService");
+  changePassword(req.user!.id, input.current_password, input.new_password);
+  res.status(204).end();
 });
 
 export default router;

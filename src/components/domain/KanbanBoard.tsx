@@ -6,6 +6,7 @@ import { TaskInspector } from "./TaskInspector";
 import type { KanbanColumn, Task } from "@shared/schemas";
 import { statusLabel } from "../../lib/format";
 import { AlertTriangle, Plus } from "lucide-react";
+import { CreateTaskModal } from "./CreateTaskModal";
 
 interface Props {
   projectId: string;
@@ -17,6 +18,8 @@ export function KanbanBoard({ projectId, columns }: Props) {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [createDefaultStatus, setCreateDefaultStatus] = useState<string | null>(null);
 
   const { data: tasks = [] } = useQuery({
     queryKey: ["tasks", projectId],
@@ -115,7 +118,7 @@ export function KanbanBoard({ projectId, columns }: Props) {
             <button
               className="btn btn-ghost"
               style={{ width: "100%", justifyContent: "center", fontSize: 12, marginTop: 4, color: "var(--muted)" }}
-              onClick={() => {/* TODO: abrir modal de criação com status=col.status */}}
+              onClick={() => { setCreateDefaultStatus(col.status); setShowCreate(true); }}
             >
               <Plus size={14} /> Nova tarefa
             </button>
@@ -129,6 +132,14 @@ export function KanbanBoard({ projectId, columns }: Props) {
           taskId={selectedTaskId}
           projectId={projectId}
           onClose={() => setSelectedTaskId(null)}
+        />
+      )}
+
+      {showCreate && (
+        <CreateTaskModal
+          onClose={() => setShowCreate(false)}
+          defaultProjectId={projectId}
+          defaultStatus={createDefaultStatus ?? undefined}
         />
       )}
     </div>

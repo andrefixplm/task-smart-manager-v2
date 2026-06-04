@@ -8,9 +8,9 @@ import { fmtDate, projectStatusLabel } from "../lib/format";
 import { useAuthStore } from "../stores/useAuthStore";
 import { AlertTriangle, CheckCircle, Activity, XCircle } from "lucide-react";
 
-function StatCard({ label, value, color, Icon }: { label: string; value: number; color: string; Icon: React.FC<any> }) {
+function StatCard({ label, value, color, Icon, onClick }: { label: string; value: number; color: string; Icon: React.FC<any>; onClick?: () => void }) {
   return (
-    <div className="card" style={{ display: "flex", alignItems: "center", gap: 14 }}>
+    <div className="card" style={{ display: "flex", alignItems: "center", gap: 14, cursor: onClick ? "pointer" : "default", transition: "background 0.15s" }} onClick={onClick} title={onClick ? `Filtrar: ${label}` : undefined}>
       <div style={{ width: 40, height: 40, borderRadius: "var(--radius)", background: color + "22", display: "grid", placeItems: "center" }}>
         <Icon size={20} style={{ color }} />
       </div>
@@ -44,11 +44,11 @@ export function DashboardPage() {
       {/* Métricas globais */}
       {stats && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 12, marginBottom: 24 }}>
-          <StatCard label="Total tarefas" value={stats.total} color="var(--steel)" Icon={Activity} />
-          <StatCard label="Em andamento" value={stats.active} color="var(--accent)" Icon={Activity} />
-          <StatCard label="Atrasadas" value={stats.overdue} color="var(--danger)" Icon={AlertTriangle} />
-          <StatCard label="Concluídas" value={stats.completed} color="var(--ok)" Icon={CheckCircle} />
-          <StatCard label="Canceladas" value={stats.cancelled} color="var(--muted)" Icon={XCircle} />
+          <StatCard label="Total tarefas" value={stats.total} color="var(--steel)" Icon={Activity} onClick={() => navigate("/tarefas")} />
+          <StatCard label="Em andamento" value={stats.active} color="var(--accent)" Icon={Activity} onClick={() => navigate("/tarefas?status=em_desenvolvimento")} />
+          <StatCard label="Atrasadas" value={stats.overdue} color="var(--danger)" Icon={AlertTriangle} onClick={() => navigate("/tarefas?overdue=true")} />
+          <StatCard label="Concluídas" value={stats.completed} color="var(--ok)" Icon={CheckCircle} onClick={() => navigate("/tarefas?status=concluida")} />
+          <StatCard label="Canceladas" value={stats.cancelled} color="var(--muted)" Icon={XCircle} onClick={() => navigate("/tarefas?status=cancelada")} />
         </div>
       )}
 

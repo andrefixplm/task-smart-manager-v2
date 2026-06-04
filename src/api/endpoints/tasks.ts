@@ -1,5 +1,5 @@
 import { apiRequest } from "../client";
-import type { Task, TaskDetail, CreateTaskInput, UpdateTaskInput, MoveTaskInput, Comment, CreateCommentInput, KanbanColumn, UpdateKanbanColumnInput, ImportResult } from "@shared/schemas";
+import type { Task, TaskDetail, CreateTaskInput, UpdateTaskInput, MoveTaskInput, Comment, CreateCommentInput, KanbanColumn, UpdateKanbanColumnInput, ImportResult, BatchUpdateTasksInput } from "@shared/schemas";
 
 export const tasksApi = {
   list: (params?: Record<string, string | boolean | undefined>) =>
@@ -8,6 +8,8 @@ export const tasksApi = {
   create: (input: CreateTaskInput) => apiRequest<Task>("/tasks", { method: "POST", body: input }),
   update: (id: string, input: UpdateTaskInput) => apiRequest<Task>(`/tasks/${id}`, { method: "PATCH", body: input }),
   delete: (id: string) => apiRequest<void>(`/tasks/${id}`, { method: "DELETE" }),
+  batchUpdate: (taskIds: string[], updates: Partial<UpdateTaskInput>) =>
+    apiRequest<{ updated: number; failed: number; errors: Array<{ id: string; reason: string }> }>(`/tasks/batch/update`, { method: "PATCH", body: { task_ids: taskIds, updates } }),
   comments: (taskId: string) => apiRequest<Comment[]>(`/tasks/${taskId}/comments`),
   addComment: (taskId: string, input: CreateCommentInput) =>
     apiRequest<Comment>(`/tasks/${taskId}/comments`, { method: "POST", body: input }),

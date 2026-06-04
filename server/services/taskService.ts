@@ -1,6 +1,6 @@
 import { db } from "../db";
 import { AppError } from "../middleware/errorHandler";
-import { newId, newTaskCode } from "../utils/ids";
+import { newId, newTaskCode, parseTaskCodeSequence } from "../utils/ids";
 import { nowIso, isOverdue, daysBetween } from "../utils/dates";
 import type {
   Task,
@@ -132,11 +132,17 @@ export function getTaskDetail(id: string): TaskDetail {
 }
 
 function nextTaskCode(projectId: string, projectCode: string): string {
-  const row = db.prepare(
-    `SELECT COALESCE(MAX(CAST(SUBSTR(code, INSTR(code, 'T') + 1) AS INTEGER)), 0) as seq
-     FROM tasks WHERE project_id = ?`
-  ).get(projectId) as { seq: number };
-  return newTaskCode(projectCode, row.seq + 1);
+  const rows = db.prepare(
+    `SELECT code FROM tasks WHERE project_id = ?`
+  ).all(projectId) as { code: string }[];
+
+  let maxSeq = 0;
+  for (const row of rows) {
+    const seq = parseTaskCodeSequence(row.code);
+    if (seq > maxSeq) maxSeq = seq;
+  }
+
+  return newTaskCode(projectCode, maxSeq + 1);
 }
 
 export function createTask(input: CreateTaskInput, actorId?: string): Task {
@@ -256,4 +262,24 @@ export function addComment(taskId: string, body: string, authorId?: string): Com
     "SELECT c.*, u.name as author_name FROM comments c LEFT JOIN users u ON u.id = c.author_user_id WHERE c.id = ?"
   ).get(id) as Comment;
   return row;
+}
+
+export interface BatchUpdateResult {
+  updated: number;
+  failed: number;
+  errors: Array<{ id: string; reason: string }>;
+}
+
+export function batchUpdateTasks(taskIds: string[], updates: Partial<CreateTaskInput>, actorId?: string): BatchUpdateResult {
+  const result: BatchUpdateResult = { updated: 0, failed: 0, errors: [] };
+  for (const id of taskIds) {
+    try {
+      updateTask(id, updates as UpdateTaskInput, actorId);
+      result.updated++;
+    } catch (e) {
+      result.failed++;
+      result.errors.push({ id, reason: (e as Error).message });
+    }
+  }
+  return result;
 }

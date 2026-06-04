@@ -5,14 +5,16 @@ import { projectsApi } from "../api/endpoints/projects";
 import { useAuthStore } from "../stores/useAuthStore";
 import { fmtDate, projectStatusLabel } from "../lib/format";
 import { Gauge } from "../components/charts/Gauge";
-import type { CreateProjectInput } from "@shared/schemas";
-import { Plus, X, Check, ExternalLink } from "lucide-react";
+import type { CreateProjectInput, UpdateProjectInput, Project } from "@shared/schemas";
+import { Plus, X, Check, ExternalLink, Pencil } from "lucide-react";
 
 function CreateProjectModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [budget, setBudget] = useState("");
   const [err, setErr] = useState("");
 
   const create = useMutation({
@@ -25,7 +27,17 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     if (!code || !name) { setErr("Código e nome são obrigatórios."); return; }
     setErr("");
-    create.mutate({ code: code.toUpperCase(), name, due_date: dueDate || null, status: "ativo", health_percent: 100, scope_done_percent: 0, quality_score: 100 });
+    create.mutate({
+      code: code.toUpperCase(),
+      name,
+      description: description || null,
+      due_date: dueDate || null,
+      budget_planned: budget ? parseFloat(budget) : null,
+      status: "ativo",
+      health_percent: 100,
+      scope_done_percent: 0,
+      quality_score: 100,
+    });
   }
 
   return (
@@ -45,14 +57,100 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
           </div>
           <div>
+            <label className="label">Descrição</label>
+            <textarea className="input" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Descrição do projeto..." />
+          </div>
+          <div>
             <label className="label">Prazo</label>
             <input className="input" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Orçamento planejado (R$)</label>
+            <input className="input" type="number" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="0.00" min="0" step="0.01" />
           </div>
           {err && <div className="auth-error">{err}</div>}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <button type="button" className="btn" onClick={onClose}>Cancelar</button>
             <button type="submit" className="btn btn-primary" disabled={create.isPending}>
               <Check size={14} /> Criar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function EditProjectModal({ project, onClose }: { project: Project; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState(project.name);
+  const [description, setDescription] = useState(project.description ?? "");
+  const [status, setStatus] = useState(project.status);
+  const [dueDate, setDueDate] = useState(project.due_date ?? "");
+  const [budget, setBudget] = useState(project.budget_planned?.toString() ?? "");
+  const [err, setErr] = useState("");
+
+  const update = useMutation({
+    mutationFn: (input: UpdateProjectInput) => projectsApi.update(project.id, input),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["projects"] }); qc.invalidateQueries({ queryKey: ["project-dashboard", project.id] }); onClose(); },
+    onError: (e) => setErr(e instanceof Error ? e.message : "Erro ao atualizar projeto"),
+  });
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name) { setErr("Nome é obrigatório."); return; }
+    setErr("");
+    update.mutate({
+      name,
+      description: description || null,
+      status,
+      due_date: dueDate || null,
+      budget_planned: budget ? parseFloat(budget) : null,
+    });
+  }
+
+  return (
+    <div className="modal-backdrop">
+      <div className="modal">
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
+          <h2>Editar projeto</h2>
+          <button className="btn btn-ghost" onClick={onClose}><X size={18} /></button>
+        </div>
+        <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div>
+            <label className="label">Código</label>
+            <input className="input" value={project.code} disabled style={{ opacity: 0.5 }} />
+          </div>
+          <div>
+            <label className="label">Nome</label>
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
+          </div>
+          <div>
+            <label className="label">Descrição</label>
+            <textarea className="input" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Descrição do projeto..." />
+          </div>
+          <div>
+            <label className="label">Status</label>
+            <select className="input" value={status} onChange={(e) => setStatus(e.target.value as Project["status"])}>
+              <option value="ativo">Ativo</option>
+              <option value="pausado">Pausado</option>
+              <option value="concluido">Concluído</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Prazo</label>
+            <input className="input" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Orçamento planejado (R$)</label>
+            <input className="input" type="number" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="0.00" min="0" step="0.01" />
+          </div>
+          {err && <div className="auth-error">{err}</div>}
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <button type="button" className="btn" onClick={onClose}>Cancelar</button>
+            <button type="submit" className="btn btn-primary" disabled={update.isPending}>
+              <Check size={14} /> Salvar
             </button>
           </div>
         </form>
@@ -72,6 +170,7 @@ export function ProjectsListPage() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const [showCreate, setShowCreate] = useState(false);
+  const [editProject, setEditProject] = useState<Project | null>(null);
   const { data: projects = [], isLoading } = useQuery({ queryKey: ["projects"], queryFn: projectsApi.list });
 
   const canCreate = user?.role === "admin" || user?.role === "manager";
@@ -108,6 +207,16 @@ export function ProjectsListPage() {
                   <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 17, marginBottom: 2 }}>{p.name}</div>
                   <div style={{ fontSize: 12, color: "var(--muted)" }}>{p.code}</div>
                 </div>
+                {canCreate && (
+                  <button
+                    className="btn btn-ghost"
+                    style={{ padding: 4, borderRadius: 4 }}
+                    onClick={(e) => { e.stopPropagation(); setEditProject(p); }}
+                    title="Editar projeto"
+                  >
+                    <Pencil size={14} />
+                  </button>
+                )}
                 <Gauge value={p.health_percent} size={64} />
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -132,6 +241,7 @@ export function ProjectsListPage() {
       )}
 
       {showCreate && <CreateProjectModal onClose={() => setShowCreate(false)} />}
+      {editProject && <EditProjectModal project={editProject} onClose={() => setEditProject(null)} />}
     </div>
   );
 }

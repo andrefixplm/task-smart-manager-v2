@@ -117,3 +117,14 @@ export function createUser(input: {
   ).run(id, input.name.trim(), input.email.toLowerCase(), hash, input.role, now, now);
   return publicUser(findUserById(id)!);
 }
+
+export function changePassword(userId: string, currentPassword: string, newPassword: string): void {
+  const row = findUserById(userId);
+  if (!row) throw new AppError(404, "USER_NOT_FOUND", "Usuario inexistente");
+  if (!verifyPassword(currentPassword, row.password_hash)) {
+    throw new AppError(400, "WRONG_PASSWORD", "Senha atual incorreta");
+  }
+  const hash = hashPassword(newPassword);
+  const now = nowIso();
+  db.prepare("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?").run(hash, now, userId);
+}

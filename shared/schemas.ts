@@ -73,6 +73,12 @@ export const LoginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof LoginSchema>;
 
+export const ChangePasswordSchema = z.object({
+  current_password: z.string().min(1),
+  new_password: z.string().min(8).max(120),
+});
+export type ChangePasswordInput = z.infer<typeof ChangePasswordSchema>;
+
 // ============ PROJECT ============
 
 export const ProjectSchema = z.object({
@@ -193,6 +199,12 @@ export const MoveTaskSchema = z.object({
   status: TaskStatusSchema,
 });
 export type MoveTaskInput = z.infer<typeof MoveTaskSchema>;
+
+export const BatchUpdateTasksSchema = z.object({
+  task_ids: z.array(z.string()).min(1),
+  updates: UpdateTaskSchema,
+});
+export type BatchUpdateTasksInput = z.infer<typeof BatchUpdateTasksSchema>;
 
 // ============ COMMENT ============
 
